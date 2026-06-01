@@ -445,12 +445,18 @@ function api(acao, params, callback) {
       url += '&' + k + '=' + encodeURIComponent(params[k]);
     });
   }
-  fetch(url)
-    .then(function(r) { return r.json(); })
-    .then(callback)
+  fetch(url, { redirect: 'follow' })
+    .then(function(r) { return r.text(); })
+    .then(function(text) {
+      try {
+        var json = JSON.parse(text);
+        callback(json);
+      } catch(e) {
+        callback({ ok: false, erro: 'Resposta inválida: ' + text.substring(0, 100) });
+      }
+    })
     .catch(function(e) { toast('Erro de conexão: ' + e.message, 'err'); });
 }
-
 // ============================================================
 // RELATÓRIO DO DIA
 // ============================================================
