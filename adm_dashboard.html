@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ADM — Contas a Pagar</title>
+<style>
+  :root {
+    --azul:    #1A3A6B;
+    --azul2:   #185FA5;
+    --laranja: #F47B20;
+    --bg:      #F4F5F7;
+    --card:    #FFFFFF;
+    --border:  #E0E3E8;
+    --text:    #1A1D23;
+    --muted:   #6B7280;
+    --verde:   #0F6E56;
+    --vermelho:#A32D2D;
+    --amarelo: #854F0B;
+    --radius:  10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* HEADER */
+  .header { background: var(--azul); color: white; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .header-logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon { width: 38px; height: 38px; }
+  .header-title { font-size: 16px; font-weight: 600; letter-spacing: 0.3px; }
+  .header-sub { font-size: 11px; color: rgba(255,255,255,0.6); }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+  .btn-sync { background: var(--laranja); color: white; border: none; padding: 7px 16px; border-radius: 6px; font-size: 13px; cursor: pointer; font-weight: 500; }
+  .btn-sync:hover { background: #d46a18; }
+  .ultima-sync { font-size: 11px; color: rgba(255,255,255,0.55); }
+
+  /* NAV */
+  .nav { background: var(--card); border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; gap: 0; }
+  .nav-tab { padding: 14px 20px; font-size: 13px; font-weight: 500; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; transition: all .15s; }
+  .nav-tab:hover { color: var(--azul); }
+  .nav-tab.active { color: var(--azul); border-bottom-color: var(--laranja); }
+
+  /* CONTENT */
+  .content { padding: 24px; max-width: 1400px; margin: 0 auto; }
+
+  /* CARDS SUMÁRIO */
+  .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 24px; }
+  .sum-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .sum-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+  .sum-value { font-size: 26px; font-weight: 700; color: var(--azul); }
+  .sum-value.laranja { color: var(--laranja); }
+  .sum-value.verde { color: var(--verde); }
+  .sum-value.vermelho { color: var(--vermelho); }
+
+  /* FILTROS */
+  .filtros { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+  .filtro-input { border: 1px solid var(--border); border-radius: 7px; padding: 8px 12px; font-size: 13px; width: 220px; outline: none; }
+  .filtro-input:focus { border-color: var(--azul2); }
+  .filtro-sel { border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; font-size: 13px; outline: none; background: white; }
+  .filtros-label { font-size: 12px; color: var(--muted); }
+
+  /* TABELA */
+  .table-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { background: var(--azul); color: white; padding: 11px 14px; text-align: left; font-weight: 500; font-size: 12px; white-space: nowrap; cursor: pointer; user-select: none; }
+  thead th:hover { background: #234d8a; }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; }
+  tbody tr:hover { background: #F8F9FC; }
+  tbody tr:last-child { border-bottom: none; }
+  td { padding: 10px 14px; vertical-align: middle; }
+
+  /* BADGES */
+  .badge { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; }
+  .badge-pend { background: #FEF3C7; color: #92400E; }
+  .badge-pago { background: #D1FAE5; color: #065F46; }
+  .badge-venc { background: #FEE2E2; color: #991B1B; }
+  .badge-tipo { background: #EEF2FF; color: #3730A3; }
+  .badge-fixa { background: #F0FDF4; color: #166534; }
+  .badge-semcnpj { background: #F3F4F6; color: #4B5563; }
+
+  /* VALOR */
+  .valor-cell { font-weight: 600; color: var(--azul); text-align: right; white-space: nowrap; }
+  .valor-vazio { color: var(--muted); font-style: italic; }
+
+  /* BOTÕES DE AÇÃO */
+  .btn-acao { border: none; background: none; cursor: pointer; padding: 4px 8px; border-radius: 5px; font-size: 12px; font-weight: 500; }
+  .btn-pagar { color: var(--verde); }
+  .btn-pagar:hover { background: #D1FAE5; }
+  .btn-del { color: var(--vermelho); }
+  .btn-del:hover { background: #FEE2E2; }
+
+  /* ALERTA VENCIDO */
+  .row-vencido td { background: #FFF5F5; }
+  .row-vencido:hover td { background: #FEE2E2 !important; }
+
+  /* SECAO CONTAS FIXAS */
+  .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .section-title { font-size: 15px; font-weight: 600; color: var(--azul); }
+  .btn-novo { background: var(--azul); color: white; border: none; padding: 8px 16px; border-radius: 7px; font-size: 13px; cursor: pointer; font-weight: 500; }
+  .btn-novo:hover { background: #234d8a; }
+
+  /* MODAL */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 100; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: white; border-radius: 12px; padding: 28px; width: 460px; max-width: 95vw; }
+  .modal-title { font-size: 16px; font-weight: 600; color: var(--azul); margin-bottom: 20px; }
+  .form-group { margin-bottom: 14px; }
+  .form-label { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin-bottom: 5px; }
+  .form-control { width: 100%; border: 1px solid var(--border); border-radius: 7px; padding: 9px 12px; font-size: 13px; outline: none; }
+  .form-control:focus { border-color: var(--azul2); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+  .btn-cancelar { background: none; border: 1px solid var(--border); border-radius: 7px; padding: 8px 18px; font-size: 13px; cursor: pointer; }
+  .btn-salvar { background: var(--azul); color: white; border: none; border-radius: 7px; padding: 8px 20px; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .btn-salvar:hover { background: #234d8a; }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--azul); color: white; padding: 12px 20px; border-radius: 8px; font-size: 13px; z-index: 999; display: none; }
+  .toast.show { display: block; }
+  .toast.ok { background: var(--verde); }
+  .toast.err { background: var(--vermelho); }
+
+  /* LOADING */
+  .loading { text-align: center; padding: 48px; color: var(--muted); font-size: 14px; }
+  .spinner { display: inline-block; width: 20px; height: 20px; border: 2px solid var(--border); border-top-color: var(--azul); border-radius: 50%; animation: spin .7s linear infinite; vertical-align: middle; margin-right: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* EMPTY */
+  .empty { text-align: center; padding: 56px; color: var(--muted); }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; opacity: 0.4; }
+  .empty-msg { font-size: 14px; }
+
+  /* DATA DESTAQUE */
+  .data-hoje { background: var(--laranja); color: white; padding: 2px 7px; border-radius: 5px; font-weight: 600; font-size: 12px; }
+
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* HISTORICO SEARCH */
+  .hist-filtros { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-logo">
+    <svg class="logo-icon" viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="22" cy="30" r="18" stroke="white" stroke-width="2.5"/>
+      <ellipse cx="22" cy="30" rx="8" ry="18" stroke="white" stroke-width="1.5"/>
+      <ellipse cx="22" cy="30" rx="15" ry="18" stroke="white" stroke-width="1"/>
+      <line x1="4" y1="24" x2="40" y2="24" stroke="white" stroke-width="1.5"/>
+      <line x1="4" y1="30" x2="40" y2="30" stroke="white" stroke-width="1.5"/>
+      <line x1="4" y1="36" x2="40" y2="36" stroke="white" stroke-width="1.5"/>
+      <path d="M28 22 L50 12 L47 17 L36 20 Z" fill="#F47B20"/>
+      <path d="M36 20 L46 14 L44 18 L36 20 Z" fill="#F47B20"/>
+      <path d="M28 22 L31 17 L33 20 Z" fill="#F47B20"/>
+      <path d="M12 42 Q14 48 18 50 L38 50 Q42 48 44 42 Z" fill="white" opacity="0.85"/>
+      <rect x="15" y="36" width="10" height="8" rx="1" fill="white" opacity="0.5"/>
+      <rect x="27" y="36" width="10" height="8" rx="1" fill="white" opacity="0.5"/>
+      <rect x="37" y="37" width="7" height="7" rx="1" fill="white" opacity="0.5"/>
+    </svg>
+    <div>
+      <div class="header-title">GROUP ADM — Contas a Pagar</div>
+      <div class="header-sub">Foreign Trade · Sistema de Gestão</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="ultima-sync" id="ultima-sync">Última sync: —</div>
+    <button class="btn-sync" onclick="processarAgora()">⟳ Processar agora</button>
+  </div>
+</div>
+
+<!-- NAV -->
+<div class="nav">
+  <div class="nav-tab active" onclick="irPara('relatorio')">Relatório do dia</div>
+  <div class="nav-tab" onclick="irPara('fixas')">Contas fixas</div>
+  <div class="nav-tab" onclick="irPara('historico')">Histórico</div>
+</div>
+
+<!-- CONTENT -->
+<div class="content">
+
+  <!-- ===== RELATÓRIO DO DIA ===== -->
+  <div id="page-relatorio" class="page active">
+    <div class="summary" id="summary-cards">
+      <div class="sum-card">
+        <div class="sum-label">Total hoje</div>
+        <div class="sum-value laranja" id="sum-total">—</div>
+      </div>
+      <div class="sum-card">
+        <div class="sum-label">Valor estimado</div>
+        <div class="sum-value" id="sum-valor">—</div>
+      </div>
+      <div class="sum-card">
+        <div class="sum-label">Pendentes</div>
+        <div class="sum-value vermelho" id="sum-pend">—</div>
+      </div>
+      <div class="sum-card">
+        <div class="sum-label">Pagos hoje</div>
+        <div class="sum-value verde" id="sum-pagos">—</div>
+      </div>
+      <div class="sum-card">
+        <div class="sum-label">Data</div>
+        <div style="margin-top:6px"><span class="data-hoje" id="sum-data">—</span></div>
+      </div>
+    </div>
+
+    <div class="filtros">
+      <input class="filtro-input" id="busca-rel" placeholder="Buscar empresa..." oninput="filtrarRelatorio()">
+      <select class="filtro-sel" id="filtro-tipo" onchange="filtrarRelatorio()">
+        <option value="">Todos os tipos</option>
+        <option value="IMPORTADORA">Importadora</option>
+        <option value="DISTRIBUIDORA">Distribuidora</option>
+        <option value="SERVIÇOS">Serviços</option>
+        <option value="SEM CNPJ">Sem CNPJ</option>
+        <option value="FIXA">Conta Fixa</option>
+      </select>
+      <select class="filtro-sel" id="filtro-status-rel" onchange="filtrarRelatorio()">
+        <option value="">Todos os status</option>
+        <option value="PENDENTE">Pendente</option>
+        <option value="PAGO">Pago</option>
+      </select>
+      <span class="filtros-label" id="contagem-rel"></span>
+    </div>
+
+    <div class="table-wrap">
+      <div id="rel-loading" class="loading"><span class="spinner"></span>Carregando...</div>
+      <div id="rel-empty" class="empty" style="display:none">
+        <div class="empty-icon">✓</div>
+        <div class="empty-msg">Nenhum vencimento para hoje</div>
+      </div>
+      <table id="rel-table" style="display:none">
+        <thead>
+          <tr>
+            <th onclick="sortTable('rel',0)">Empresa ↕</th>
+            <th onclick="sortTable('rel',1)">Tipo ↕</th>
+            <th onclick="sortTable('rel',2)">Descrição</th>
+            <th onclick="sortTable('rel',3)">Vencimento ↕</th>
+            <th onclick="sortTable('rel',4)">Valor ↕</th>
+            <th onclick="sortTable('rel',5)">Status ↕</th>
+            <th>Ação</th>
+          </tr>
+        </thead>
+        <tbody id="rel-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===== CONTAS FIXAS ===== -->
+  <div id="page-fixas" class="page">
+    <div class="section-header">
+      <div class="section-title">Contas fixas cadastradas</div>
+      <button class="btn-novo" onclick="abrirModalFixa()">+ Nova conta fixa</button>
+    </div>
+    <div class="filtros">
+      <input class="filtro-input" id="busca-fixas" placeholder="Buscar..." oninput="filtrarFixas()">
+      <select class="filtro-sel" id="filtro-period" onchange="filtrarFixas()">
+        <option value="">Todas as periodicidades</option>
+        <option value="MENSAL">Mensal</option>
+        <option value="ANUAL">Anual</option>
+      </select>
+      <span class="filtros-label" id="contagem-fixas"></span>
+    </div>
+    <div class="table-wrap">
+      <div id="fixas-loading" class="loading"><span class="spinner"></span>Carregando...</div>
+      <div id="fixas-empty" class="empty" style="display:none">
+        <div class="empty-icon">📋</div>
+        <div class="empty-msg">Nenhuma conta fixa cadastrada</div>
+      </div>
+      <table id="fixas-table" style="display:none">
+        <thead>
+          <tr>
+            <th>Empresa</th>
+            <th>Descrição</th>
+            <th>Valor</th>
+            <th>Periodicidade</th>
+            <th>Vencimento</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody id="fixas-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===== HISTÓRICO ===== -->
+  <div id="page-historico" class="page">
+    <div class="section-header">
+      <div class="section-title">Histórico de e-mails processados</div>
+    </div>
+    <div class="hist-filtros">
+      <input class="filtro-input" id="busca-hist" placeholder="Buscar empresa ou assunto..." oninput="filtrarHistorico()">
+      <select class="filtro-sel" id="filtro-status-hist" onchange="filtrarHistorico()">
+        <option value="">Todos os status</option>
+        <option value="PENDENTE">Pendente</option>
+        <option value="PAGO">Pago</option>
+      </select>
+      <span class="filtros-label" id="contagem-hist"></span>
+    </div>
+    <div class="table-wrap">
+      <div id="hist-loading" class="loading"><span class="spinner"></span>Carregando...</div>
+      <div id="hist-empty" class="empty" style="display:none">
+        <div class="empty-icon">📭</div>
+        <div class="empty-msg">Nenhum registro no histórico</div>
+      </div>
+      <table id="hist-table" style="display:none">
+        <thead>
+          <tr>
+            <th>Empresa</th>
+            <th>Tipo</th>
+            <th>Assunto</th>
+            <th>Vencimento</th>
+            <th>Valor</th>
+            <th>Status</th>
+            <th>Ação</th>
+          </tr>
+        </thead>
+        <tbody id="hist-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div><!-- /content -->
+
+<!-- MODAL CONTA FIXA -->
+<div class="modal-overlay" id="modal-fixa">
+  <div class="modal">
+    <div class="modal-title" id="modal-fixa-title">Nova conta fixa</div>
+    <input type="hidden" id="fixa-id">
+    <div class="form-group">
+      <label class="form-label">Empresa (apelido)</label>
+      <select class="form-control" id="fixa-empresa"></select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Descrição</label>
+      <input class="form-control" id="fixa-desc" placeholder="Ex: Aluguel sede, DARF IRPJ, Conta de luz...">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Valor (R$)</label>
+        <input class="form-control" id="fixa-valor" type="number" step="0.01" placeholder="0,00">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Periodicidade</label>
+        <select class="form-control" id="fixa-period" onchange="toggleMesVenc()">
+          <option value="MENSAL">Mensal</option>
+          <option value="ANUAL">Anual</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Dia do vencimento</label>
+        <input class="form-control" id="fixa-dia" type="number" min="1" max="31" placeholder="Ex: 10">
+      </div>
+      <div class="form-group" id="grupo-mes" style="display:none">
+        <label class="form-label">Mês do vencimento</label>
+        <select class="form-control" id="fixa-mes">
+          <option value="1">Janeiro</option><option value="2">Fevereiro</option>
+          <option value="3">Março</option><option value="4">Abril</option>
+          <option value="5">Maio</option><option value="6">Junho</option>
+          <option value="7">Julho</option><option value="8">Agosto</option>
+          <option value="9">Setembro</option><option value="10">Outubro</option>
+          <option value="11">Novembro</option><option value="12">Dezembro</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancelar" onclick="fecharModal()">Cancelar</button>
+      <button class="btn-salvar" onclick="salvarFixa()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// CONFIGURAÇÃO — cole aqui a URL do seu Apps Script Web App
+// ============================================================
+var API_URL = 'https://script.google.com/macros/s/AKfycbyf3qj06C6sHIPDFuVIxdPZs_hhyNfkbB_krAkAjv-ti_SZuDxlXeWaM91EKa0hGyuveA/exec';
+
+// ============================================================
+// ESTADO
+// ============================================================
+var dadosRelatorio = [];
+var dadosFixas     = [];
+var dadosHistorico = [];
+var sortConfig     = { campo: -1, asc: true };
+
+// ============================================================
+// INICIALIZAÇÃO
+// ============================================================
+document.addEventListener('DOMContentLoaded', function() {
+  popularSelectEmpresas();
+  carregarRelatorio();
+});
+
+function popularSelectEmpresas() {
+  var sel = document.getElementById('fixa-empresa');
+  var apelidos = [];
+  // Lista extraída do config — apelidos únicos
+  var lista = [
+    'ALBATROZ','ALR CAMARA','ARCOS','BDA','BEM ATACADO','BMA','BS BAZAR','BSO','CCORDEIRO',
+    'CONECTA','DAN','DDA','DERICK','DHS','DIAS','DUDA COMERCIAL','DULCE M2A RO','FALMEIDA',
+    'GIN','GOLD RIO','IG KING','JLA','JMS','JP AFONSO','LCM','LUCCI','MGARCIA','M&E Lainay',
+    'MAR TITAN','MARY','MELO E MELO','MGSOUZA','MICHELINNI','MILA','MRT - PB','PKB','SGM',
+    'SUPREMA','TRUST','ULTRA','WB','ZAIA','3 IRMÃOS','ANNE ROCHA','ASUASORTE','ATEUS',
+    'CASINHA FELIZ','ALMEIDA (CHACAL)','DERBY','ESSEX','FAMILIA','FTS','GABI BELLA',
+    'GSPREMIUM','GOVEIA','HELVA','JB','MARS','MHI','MISS','NIQUE PLUS','NVS','SAINTS',
+    'T & T','TRAVELS','VALENTINI','AD SANTOS','D10','FS','HOLANDA','ACFERREIRA','ADS',
+    'APARECIDA','ASJ','CERTIFICADOS','CHACAL','CONFIANÇA','DIAS PEREIRA','DISTRIROBERT',
+    'E-MAIL FISCAL','ESSEX SP','FINANCEIRO','FRS','FS PATRIMONIAL','GIN BAZAR','GUINENSE',
+    'HAVEN','IFPRIME','JP','LARCOM','LGS','NUNNESCOM','RCOMM','SOUZA & OLIVEIRA','T&T',
+    'UZEDA','WHITE'
+  ];
+  lista.forEach(function(a) {
+    var opt = document.createElement('option');
+    opt.value = a; opt.textContent = a;
+    sel.appendChild(opt);
+  });
+}
+
+// ============================================================
+// NAVEGAÇÃO
+// ============================================================
+function irPara(pagina) {
+  document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
+  document.querySelectorAll('.nav-tab').forEach(function(t) { t.classList.remove('active'); });
+  document.getElementById('page-' + pagina).classList.add('active');
+  event.target.classList.add('active');
+
+  if (pagina === 'fixas' && dadosFixas.length === 0) carregarFixas();
+  if (pagina === 'historico' && dadosHistorico.length === 0) carregarHistorico();
+}
+
+// ============================================================
+// API
+// ============================================================
+function api(acao, params, callback) {
+  var url = API_URL + '?acao=' + acao;
+  if (params) {
+    Object.keys(params).forEach(function(k) {
+      url += '&' + k + '=' + encodeURIComponent(params[k]);
+    });
+  }
+  fetch(url)
+    .then(function(r) { return r.json(); })
+    .then(callback)
+    .catch(function(e) { toast('Erro de conexão: ' + e.message, 'err'); });
+}
+
+// ============================================================
+// RELATÓRIO DO DIA
+// ============================================================
+function carregarRelatorio() {
+  mostrarLoading('rel');
+  api('relatorio_hoje', null, function(res) {
+    if (!res.ok) { toast(res.erro, 'err'); return; }
+    dadosRelatorio = res.dados || [];
+    atualizarSummary(res);
+    renderRelatorio(dadosRelatorio);
+    document.getElementById('ultima-sync').textContent = 'Última sync: ' + new Date().toLocaleTimeString('pt-BR', {hour:'2-digit',minute:'2-digit'});
+  });
+}
+
+function atualizarSummary(res) {
+  var total  = res.dados ? res.dados.length : 0;
+  var pagos  = (res.dados || []).filter(function(r) { return r.STATUS === 'PAGO'; }).length;
+  var pend   = total - pagos;
+  var valor  = (res.dados || []).reduce(function(acc, r) { return acc + (parseFloat(r.VALOR) || 0); }, 0);
+  document.getElementById('sum-total').textContent = total;
+  document.getElementById('sum-pagos').textContent = pagos;
+  document.getElementById('sum-pend').textContent  = pend;
+  document.getElementById('sum-valor').textContent  = valor > 0 ? 'R$ ' + valor.toLocaleString('pt-BR',{minimumFractionDigits:2}) : '—';
+  document.getElementById('sum-data').textContent  = res.data || '—';
+}
+
+function renderRelatorio(dados) {
+  var tbody = document.getElementById('rel-tbody');
+  tbody.innerHTML = '';
+
+  if (!dados || dados.length === 0) {
+    document.getElementById('rel-loading').style.display = 'none';
+    document.getElementById('rel-empty').style.display = 'block';
+    document.getElementById('rel-table').style.display = 'none';
+    document.getElementById('contagem-rel').textContent = '0 registros';
+    return;
+  }
+
+  document.getElementById('rel-loading').style.display = 'none';
+  document.getElementById('rel-empty').style.display = 'none';
+  document.getElementById('rel-table').style.display = 'table';
+  document.getElementById('contagem-rel').textContent = dados.length + ' registro(s)';
+
+  var hoje = new Date(); hoje.setHours(0,0,0,0);
+
+  dados.forEach(function(r) {
+    var isVencido = false;
+    if (r.VENCIMENTO) {
+      var vd = new Date(r.VENCIMENTO); vd.setHours(0,0,0,0);
+      isVencido = r.STATUS !== 'PAGO' && vd < hoje;
+    }
+
+    var tr = document.createElement('tr');
+    if (isVencido) tr.className = 'row-vencido';
+
+    var badgeTipo = tipoBadge(r.TIPO);
+    var badgeStatus = r.STATUS === 'PAGO'
+      ? '<span class="badge badge-pago">Pago</span>'
+      : isVencido
+        ? '<span class="badge badge-venc">Vencido</span>'
+        : '<span class="badge badge-pend">Pendente</span>';
+
+    var valorStr = r.VALOR && parseFloat(r.VALOR) > 0
+      ? '<span class="valor-cell">R$ ' + parseFloat(r.VALOR).toLocaleString('pt-BR',{minimumFractionDigits:2}) + '</span>'
+      : '<span class="valor-vazio">—</span>';
+
+    var acoes = r.STATUS !== 'PAGO'
+      ? '<button class="btn-acao btn-pagar" onclick="marcarPago(\'' + r.ID + '\')">✓ Pagar</button>'
+      : '';
+
+    tr.innerHTML =
+      '<td><strong>' + (r.APELIDO || r.EMPRESA || '—') + '</strong>' +
+        (r.CNPJ ? '<br><small style="color:var(--muted);font-size:11px">' + r.CNPJ + '</small>' : '') +
+      '</td>' +
+      '<td>' + badgeTipo + '</td>' +
+      '<td style="max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="' + (r.DESCRICAO||'') + '">' + (r.DESCRICAO || r.ASSUNTO || '—') + '</td>' +
+      '<td style="white-space:nowrap">' + (r.VENCIMENTO || '—') + '</td>' +
+      '<td>' + valorStr + '</td>' +
+      '<td>' + badgeStatus + '</td>' +
+      '<td>' + acoes + '</td>';
+
+    tbody.appendChild(tr);
+  });
+}
+
+function filtrarRelatorio() {
+  var busca  = document.getElementById('busca-rel').value.toLowerCase();
+  var tipo   = document.getElementById('filtro-tipo').value;
+  var status = document.getElementById('filtro-status-rel').value;
+
+  var filtrado = dadosRelatorio.filter(function(r) {
+    var matchBusca  = !busca  || (r.APELIDO||'').toLowerCase().includes(busca) || (r.EMPRESA||'').toLowerCase().includes(busca) || (r.DESCRICAO||'').toLowerCase().includes(busca);
+    var matchTipo   = !tipo   || r.TIPO === tipo;
+    var matchStatus = !status || r.STATUS === status;
+    return matchBusca && matchTipo && matchStatus;
+  });
+  renderRelatorio(filtrado);
+}
+
+function marcarPago(id) {
+  api('marcar_pago', { id: id }, function(res) {
+    if (res.ok) {
+      toast('Marcado como pago!', 'ok');
+      carregarRelatorio();
+    } else {
+      toast(res.erro || 'Erro ao marcar', 'err');
+    }
+  });
+}
+
+function processarAgora() {
+  toast('Processando e-mails... aguarde.');
+  api('processar_agora', null, function(res) {
+    if (res.ok !== false) {
+      toast('Processamento concluído! ' + (res.encontrados || 0) + ' novos registros.', 'ok');
+      carregarRelatorio();
+    } else {
+      toast(res.erro || 'Erro no processamento', 'err');
+    }
+  });
+}
+
+// ============================================================
+// CONTAS FIXAS
+// ============================================================
+function carregarFixas() {
+  mostrarLoading('fixas');
+  api('contas_fixas', null, function(res) {
+    dadosFixas = (res.dados || []).filter(function(r) { return r.ativo; });
+    renderFixas(dadosFixas);
+  });
+}
+
+function renderFixas(dados) {
+  var tbody = document.getElementById('fixas-tbody');
+  tbody.innerHTML = '';
+
+  if (!dados || dados.length === 0) {
+    document.getElementById('fixas-loading').style.display = 'none';
+    document.getElementById('fixas-empty').style.display = 'block';
+    document.getElementById('fixas-table').style.display = 'none';
+    document.getElementById('contagem-fixas').textContent = '0 contas';
+    return;
+  }
+
+  document.getElementById('fixas-loading').style.display = 'none';
+  document.getElementById('fixas-empty').style.display = 'none';
+  document.getElementById('fixas-table').style.display = 'table';
+  document.getElementById('contagem-fixas').textContent = dados.length + ' conta(s)';
+
+  dados.forEach(function(r) {
+    var tr = document.createElement('tr');
+    var vencStr = r.periodicidade === 'MENSAL'
+      ? 'Todo dia ' + r.diavenc
+      : 'Dia ' + r.diavenc + ' de ' + nomeMes(r.mesvenc);
+    var valorStr = r.valor > 0
+      ? 'R$ ' + r.valor.toLocaleString('pt-BR',{minimumFractionDigits:2})
+      : '—';
+
+    tr.innerHTML =
+      '<td><strong>' + (r.empresa || '—') + '</strong></td>' +
+      '<td>' + (r.descricao || '—') + '</td>' +
+      '<td class="valor-cell">' + valorStr + '</td>' +
+      '<td><span class="badge badge-fixa">' + (r.periodicidade || '—') + '</span></td>' +
+      '<td>' + vencStr + '</td>' +
+      '<td>' +
+        '<button class="btn-acao" style="color:var(--azul2)" onclick="editarFixa(\'' + r.id + '\')">✎ Editar</button>' +
+        '<button class="btn-acao btn-del" onclick="excluirFixa(\'' + r.id + '\')">✕ Excluir</button>' +
+      '</td>';
+    tbody.appendChild(tr);
+  });
+}
+
+function filtrarFixas() {
+  var busca  = document.getElementById('busca-fixas').value.toLowerCase();
+  var period = document.getElementById('filtro-period').value;
+  var f = dadosFixas.filter(function(r) {
+    return (!busca || (r.empresa||'').toLowerCase().includes(busca) || (r.descricao||'').toLowerCase().includes(busca))
+        && (!period || r.periodicidade === period);
+  });
+  renderFixas(f);
+}
+
+function abrirModalFixa(dados) {
+  document.getElementById('fixa-id').value    = dados ? dados.id : '';
+  document.getElementById('fixa-empresa').value = dados ? dados.empresa : '';
+  document.getElementById('fixa-desc').value  = dados ? dados.descricao : '';
+  document.getElementById('fixa-valor').value = dados ? dados.valor : '';
+  document.getElementById('fixa-period').value = dados ? dados.periodicidade : 'MENSAL';
+  document.getElementById('fixa-dia').value   = dados ? dados.diavenc : '';
+  document.getElementById('fixa-mes').value   = dados ? dados.mesvenc : '1';
+  document.getElementById('modal-fixa-title').textContent = dados ? 'Editar conta fixa' : 'Nova conta fixa';
+  toggleMesVenc();
+  document.getElementById('modal-fixa').classList.add('open');
+}
+
+function editarFixa(id) {
+  var r = dadosFixas.find(function(x) { return x.id == id; });
+  if (r) abrirModalFixa(r);
+}
+
+function fecharModal() {
+  document.getElementById('modal-fixa').classList.remove('open');
+}
+
+function toggleMesVenc() {
+  var period = document.getElementById('fixa-period').value;
+  document.getElementById('grupo-mes').style.display = period === 'ANUAL' ? 'block' : 'none';
+}
+
+function salvarFixa() {
+  var params = {
+    id:           document.getElementById('fixa-id').value,
+    empresa:      document.getElementById('fixa-empresa').value,
+    descricao:    document.getElementById('fixa-desc').value,
+    valor:        document.getElementById('fixa-valor').value,
+    periodicidade:document.getElementById('fixa-period').value,
+    diavenc:      document.getElementById('fixa-dia').value,
+    mesvenc:      document.getElementById('fixa-mes').value
+  };
+  if (!params.empresa || !params.descricao || !params.diavenc) {
+    toast('Preencha empresa, descrição e dia de vencimento', 'err');
+    return;
+  }
+  api('salvar_fixa', params, function(res) {
+    if (res.ok) {
+      toast('Conta fixa salva!', 'ok');
+      fecharModal();
+      dadosFixas = [];
+      carregarFixas();
+    } else {
+      toast(res.erro || 'Erro ao salvar', 'err');
+    }
+  });
+}
+
+function excluirFixa(id) {
+  if (!confirm('Excluir esta conta fixa?')) return;
+  api('excluir_fixa', { id: id }, function(res) {
+    if (res.ok) {
+      toast('Excluída.', 'ok');
+      dadosFixas = [];
+      carregarFixas();
+    } else {
+      toast(res.erro || 'Erro ao excluir', 'err');
+    }
+  });
+}
+
+// ============================================================
+// HISTÓRICO
+// ============================================================
+function carregarHistorico() {
+  mostrarLoading('hist');
+  api('historico', null, function(res) {
+    dadosHistorico = res.dados || [];
+    renderHistorico(dadosHistorico);
+  });
+}
+
+function renderHistorico(dados) {
+  var tbody = document.getElementById('hist-tbody');
+  tbody.innerHTML = '';
+
+  if (!dados || dados.length === 0) {
+    document.getElementById('hist-loading').style.display = 'none';
+    document.getElementById('hist-empty').style.display = 'block';
+    document.getElementById('hist-table').style.display = 'none';
+    document.getElementById('contagem-hist').textContent = '0 registros';
+    return;
+  }
+
+  document.getElementById('hist-loading').style.display = 'none';
+  document.getElementById('hist-empty').style.display = 'none';
+  document.getElementById('hist-table').style.display = 'table';
+  document.getElementById('contagem-hist').textContent = dados.length + ' registro(s)';
+
+  dados.forEach(function(r) {
+    var tr = document.createElement('tr');
+    var badgeStatus = r.STATUS === 'PAGO'
+      ? '<span class="badge badge-pago">Pago</span>'
+      : '<span class="badge badge-pend">Pendente</span>';
+    var valorStr = r.VALOR && parseFloat(r.VALOR) > 0
+      ? 'R$ ' + parseFloat(r.VALOR).toLocaleString('pt-BR',{minimumFractionDigits:2})
+      : '—';
+    var acoes = r.STATUS !== 'PAGO'
+      ? '<button class="btn-acao btn-pagar" onclick="marcarPago(\'' + r.ID + '\')">✓ Pagar</button>'
+      : '';
+
+    tr.innerHTML =
+      '<td><strong>' + (r.APELIDO||r.EMPRESA||'—') + '</strong></td>' +
+      '<td>' + tipoBadge(r.TIPO) + '</td>' +
+      '<td style="max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="' + (r.ASSUNTO||'') + '">' + (r.ASSUNTO||'—') + '</td>' +
+      '<td style="white-space:nowrap">' + (r.VENCIMENTO||'—') + '</td>' +
+      '<td class="valor-cell">' + valorStr + '</td>' +
+      '<td>' + badgeStatus + '</td>' +
+      '<td>' + acoes + '</td>';
+    tbody.appendChild(tr);
+  });
+}
+
+function filtrarHistorico() {
+  var busca  = document.getElementById('busca-hist').value.toLowerCase();
+  var status = document.getElementById('filtro-status-hist').value;
+  var f = dadosHistorico.filter(function(r) {
+    return (!busca || (r.APELIDO||'').toLowerCase().includes(busca) || (r.ASSUNTO||'').toLowerCase().includes(busca))
+        && (!status || r.STATUS === status);
+  });
+  renderHistorico(f);
+}
+
+// ============================================================
+// ORDENAÇÃO
+// ============================================================
+function sortTable(tabela, colIdx) {
+  var mapRel  = ['APELIDO','TIPO','DESCRICAO','VENCIMENTO','VALOR','STATUS'];
+  var campo = mapRel[colIdx];
+  if (!campo) return;
+
+  if (sortConfig.campo === colIdx) sortConfig.asc = !sortConfig.asc;
+  else { sortConfig.campo = colIdx; sortConfig.asc = true; }
+
+  var dados = tabela === 'rel' ? dadosRelatorio : dadosHistorico;
+  dados.sort(function(a, b) {
+    var va = (a[campo] || '').toString().toLowerCase();
+    var vb = (b[campo] || '').toString().toLowerCase();
+    if (va < vb) return sortConfig.asc ? -1 : 1;
+    if (va > vb) return sortConfig.asc ? 1 : -1;
+    return 0;
+  });
+
+  if (tabela === 'rel') renderRelatorio(dados);
+  else renderHistorico(dados);
+}
+
+// ============================================================
+// UTILITÁRIOS UI
+// ============================================================
+function mostrarLoading(sec) {
+  document.getElementById(sec + '-loading').style.display = 'block';
+  var t = document.getElementById(sec + '-table');
+  var e = document.getElementById(sec + '-empty');
+  if (t) t.style.display = 'none';
+  if (e) e.style.display = 'none';
+}
+
+function tipoBadge(tipo) {
+  if (!tipo) return '';
+  if (tipo === 'IMPORTADORA')  return '<span class="badge badge-tipo">Importadora</span>';
+  if (tipo === 'DISTRIBUIDORA') return '<span class="badge badge-tipo" style="background:#FFF7ED;color:#9A3412">Distribuidora</span>';
+  if (tipo === 'SERVIÇOS')     return '<span class="badge badge-tipo" style="background:#F0FDF4;color:#166534">Serviços</span>';
+  if (tipo === 'FIXA')         return '<span class="badge badge-fixa">Fixa</span>';
+  return '<span class="badge badge-semcnpj">Sem CNPJ</span>';
+}
+
+function nomeMes(n) {
+  var meses = ['','Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+  return meses[parseInt(n)] || n;
+}
+
+function toast(msg, tipo) {
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (tipo ? ' ' + tipo : '');
+  clearTimeout(window._toastT);
+  window._toastT = setTimeout(function() { el.className = 'toast'; }, 3500);
+}
+
+// Fechar modal clicando fora
+document.getElementById('modal-fixa').addEventListener('click', function(e) {
+  if (e.target === this) fecharModal();
+});
+</script>
+</body>
+</html>
